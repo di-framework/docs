@@ -201,30 +201,35 @@ const container = useContainer();
 
 ### container.register(serviceClass, options?)
 
-Manually register a service class.
+Manually register a service class. Throws if the token is already registered unless `replace: true` is passed.
 
 **Parameters:**
 
 - `serviceClass` - The class to register
 - `options?` - Registration options
   - `singleton?: boolean` (default: `true`)
+  - `replace?: boolean` (default: `false`) - Explicitly replace an existing registration (invalidates any cached singleton)
+  - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`
 
 **Example:**
 
 ```typescript
 container.register(UserService, { singleton: true });
+container.register(UserService, { replace: true });
 ```
 
 ### container.registerFactory(name, factory, options?)
 
-Register a service using a factory function.
+Register a service using a factory function. Throws if the token is already registered unless `replace: true` is passed.
 
 **Parameters:**
 
-- `name: string` - Identifier for the service
+- `name: string | Constructor<T>` - Identifier or class token for the service
 - `factory: () => T` - Factory function that creates the service instance
 - `options?` - Registration options
   - `singleton?: boolean` (default: `true`)
+  - `replace?: boolean` (default: `false`) - Explicitly replace an existing registration (invalidates any cached singleton)
+  - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`
 
 **Example:**
 
@@ -247,7 +252,7 @@ export class UserService {
 
 ### container.resolve(serviceClass)
 
-Resolve and get an instance of a service.
+Resolve and get an instance of a service. If the service implements `ILifecycleService.onInit()`, it is invoked after constructor injection completes.
 
 **Parameters:**
 
@@ -264,6 +269,47 @@ const userService = container.resolve<UserService>(UserService);
 // By name (for factory-registered services)
 const config = container.resolve('config');
 ```
+
+### container.resolveOptional(serviceClass)
+
+Resolve a service if registered, or return `undefined` if not registered. Construction and factory errors from registered services are rethrown rather than swallowed.
+
+**Parameters:**
+
+- `serviceClass` - The class or string identifier to resolve
+
+**Returns:** `T | undefined`
+
+**Example:**
+
+```typescript
+const tracer = container.resolveOptional<Tracer>('tracer');
+```
+
+### container.resolveAll(serviceClass)
+
+Resolve all implementations registered for a token (via `{ multi: true }`) in registration order. Returns `[]` if unregistered, and rethrows construction or factory errors.
+
+**Parameters:**
+
+- `serviceClass` - The class or string identifier to resolve
+
+**Returns:** `T[]`
+
+**Example:**
+
+```typescript
+container.registerFactory('plugins', () => new AuthPlugin(), { multi: true });
+container.registerFactory('plugins', () => new MetricsPlugin(), { multi: true });
+
+const plugins = container.resolveAll<Plugin>('plugins');
+```
+
+### container.destroy()
+
+Destroy all created singleton instances in reverse creation order, awaiting `onDestroy()` on any instance implementing `ILifecycleService`. Idempotent on repeated calls; if an `onDestroy()` hook throws or rejects, remaining hooks still run and the first error is rethrown. Called automatically by `ApplicationContext.stop()`.
+
+**Returns:** `Promise<void>`
 
 ### container.has(serviceClass)
 
