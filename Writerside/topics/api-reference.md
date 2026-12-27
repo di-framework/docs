@@ -201,30 +201,35 @@ const container = useContainer();
 
 ### container.register(serviceClass, options?)
 
-Manually register a service class.
+Manually register a service class. If the token is already registered, the later registration replaces it and any cached singleton is dropped. Under the `'error'` policy (see `container.setDuplicateRegistrationPolicy()`), it throws instead unless `replace: true` is passed.
 
 **Parameters:**
 
 - `serviceClass` - The class to register
 - `options?` - Registration options
   - `singleton?: boolean` (default: `true`)
+  - `replace?: boolean` (default: `false`) - Replace an existing registration even when the duplicate-registration policy is `'error'`
+  - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`
 
 **Example:**
 
 ```typescript
 container.register(UserService, { singleton: true });
+container.register(UserService, { replace: true });
 ```
 
 ### container.registerFactory(name, factory, options?)
 
-Register a service using a factory function.
+Register a service using a factory function. If the token is already registered, the later registration replaces it and any cached singleton is dropped. Under the `'error'` policy (see `container.setDuplicateRegistrationPolicy()`), it throws instead unless `replace: true` is passed.
 
 **Parameters:**
 
-- `name: string` - Identifier for the service
+- `name: string | Constructor<T>` - Identifier or class token for the service
 - `factory: () => T` - Factory function that creates the service instance
 - `options?` - Registration options
   - `singleton?: boolean` (default: `true`)
+  - `replace?: boolean` (default: `false`) - Replace an existing registration even when the duplicate-registration policy is `'error'`
+  - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`
 
 **Example:**
 
@@ -245,9 +250,31 @@ export class UserService {
 }
 ```
 
+### container.setDuplicateRegistrationPolicy(policy) / container.getDuplicateRegistrationPolicy()
+
+Choose what `register()`, `registerFactory()`, and `registerValue()` do when the token is already registered and `replace: true` is not passed. `{ multi: true }` registrations are not affected.
+
+**Parameters:**
+
+- `policy: DuplicateRegistrationPolicy`
+  - `'replace'` (default) - The later registration wins and any cached singleton is dropped
+  - `'error'` - Throw `Service '<name>' is already registered in the DI container; pass { replace: true } to replace it`
+
+**Returns:** `setDuplicateRegistrationPolicy()` returns the container; `getDuplicateRegistrationPolicy()` returns the current policy
+
+**Example:**
+
+```typescript
+container.setDuplicateRegistrationPolicy('error');
+
+container.register(UserService);
+container.register(UserService); // throws
+container.register(UserService, { replace: true }); // replaces
+```
+
 ### container.resolve(serviceClass)
 
-Resolve and get an instance of a service.
+Resolve and get an instance of a service. If the service implements `ILifecycleService.onInit()`, it is invoked after constructor injection completes.
 
 **Parameters:**
 
@@ -264,6 +291,47 @@ const userService = container.resolve<UserService>(UserService);
 // By name (for factory-registered services)
 const config = container.resolve('config');
 ```
+
+### container.resolveOptional(serviceClass)
+
+Resolve a service if registered, or return `undefined` if not registered. Construction and factory errors from registered services are rethrown rather than swallowed.
+
+**Parameters:**
+
+- `serviceClass` - The class or string identifier to resolve
+
+**Returns:** `T | undefined`
+
+**Example:**
+
+```typescript
+const tracer = container.resolveOptional<Tracer>('tracer');
+```
+
+### container.resolveAll(serviceClass)
+
+Resolve all implementations registered for a token (via `{ multi: true }`) in registration order. Returns `[]` if unregistered, and rethrows construction or factory errors.
+
+**Parameters:**
+
+- `serviceClass` - The class or string identifier to resolve
+
+**Returns:** `T[]`
+
+**Example:**
+
+```typescript
+container.registerFactory('plugins', () => new AuthPlugin(), { multi: true });
+container.registerFactory('plugins', () => new MetricsPlugin(), { multi: true });
+
+const plugins = container.resolveAll<Plugin>('plugins');
+```
+
+### container.destroy()
+
+Destroy all created singleton instances in reverse creation order, awaiting `onDestroy()` on any instance implementing `ILifecycleService`. Idempotent on repeated calls; if an `onDestroy()` hook throws or rejects, remaining hooks still run and the first error is rethrown. Called automatically by `ApplicationContext.stop()`.
+
+**Returns:** `Promise<void>`
 
 ### container.has(serviceClass)
 
@@ -359,7 +427,41 @@ const app = child.resolve(ApplicationContext); // shares singletons, isolated re
 
 ## Lifecycle Methods
 
-Services can optionally implement lifecycle methods that are called by the framework or your application code.
+Services can optionally implement lifecycle methods that are called by the framework or your application code. All four are optional members of the `ILifecycleService` interface; the container detects `onInit()` and `onDestroy()` by method name, so implementing the interface is not required.
+
+### onInit(): void | Promise<void>
+
+Called by the container each time it creates an instance through `resolve()`, `resolveOptional()`, or `resolveAll()`: once for a singleton, on every resolution for a transient. It runs after constructor and property injection, so a dependency's `onInit()` runs before that of the service that depends on it. It is not called for `registerValue()` values or for `container.construct()`.
+
+The container does not await the return value. An async `onInit()` is still running when `resolve()` returns, and a rejection is not caught by the container. An error thrown synchronously propagates from `resolve()` and the instance is not cached.
+
+**Example:**
+
+```typescript
+@Container()
+export class CacheService {
+  onInit() {
+    console.log('Cache ready');
+  }
+}
+```
+
+### onDestroy(): void | Promise<void>
+
+Called on created singletons by `container.destroy()`, and therefore by `ApplicationContext.stop()`. See `container.destroy()` under Container API for ordering, idempotence, and error handling. A returned promise is awaited before the next hook runs. Transient instances are not tracked and never receive `onDestroy()`.
+
+**Example:**
+
+```typescript
+@Container()
+export class DatabaseService {
+  async onDestroy() {
+    await this.pool.end();
+  }
+}
+
+await container.destroy();
+```
 
 ### setEnv(env: Record<string, any>)
 
