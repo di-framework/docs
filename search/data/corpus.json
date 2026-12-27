@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T05:47:27.525Z",
+  "generatedAt": "2026-12-27T05:54:27.024Z",
   "docs": [
     {
       "objectID": "docs_ai-cli",
@@ -2647,7 +2647,7 @@
       "pageTitle": "Env Mapping",
       "mainTitle": "Configuration",
       "breadcrumbs": "Docs|Configuration|Env Mapping",
-      "content": "| Option | Default | Meaning |\n| --- | --- | --- |\n| `prefix` | `''` | Only keys with this prefix; prefix is stripped |\n| `separator` | `'__'` | Nesting delimiter after strip |\n| `keyCase` | `'camel'` | Segment transform (`DATABASE_HOST` → `databaseHost`) |\n| `coerce` | `true` | Parse booleans, numbers, JSON literals |\n\n`APP_DB__HOST=localhost` → `{ db: { host: 'localhost' } }`.",
+      "content": "| Option | Default | Meaning |\n| --- | --- | --- |\n| `prefix` | `''` | Only keys with this prefix; prefix is stripped |\n| `separator` | `'__'` | Nesting delimiter after strip |\n| `keyCase` | `'camel'` | Segment transform (`DATABASE_HOST` → `databaseHost`) |\n| `coerce` | `true` | Parse booleans, numbers, JSON literals. Digit strings with a leading zero (`0022`) or beyond `Number.MAX_SAFE_INTEGER` stay strings |\n\n`APP_DB__HOST=localhost` → `{ db: { host: 'localhost' } }`.",
       "product": "d",
       "version": "latest"
     },
