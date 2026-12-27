@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T20:43:23.881Z",
+  "generatedAt": "2026-12-27T05:47:27.525Z",
   "docs": [
     {
       "objectID": "docs_ai-cli",
@@ -4267,7 +4267,7 @@
       "pageTitle": "container.register(serviceClass, options?)",
       "mainTitle": "API Reference",
       "breadcrumbs": "Docs|API Reference|container.register(serviceClass, options?)",
-      "content": "Manually register a service class.\n\n**Parameters:**\n\n- `serviceClass` - The class to register\n- `options?` - Registration options\n - `singleton?: boolean` (default: `true`)\n\n**Example:**\n\n```typescript\ncontainer.register(UserService, { singleton: true });\n```",
+      "content": "Manually register a service class. If the token is already registered, the later registration replaces it and any cached singleton is dropped. Under the `'error'` policy (see `container.setDuplicateRegistrationPolicy()`), it throws instead unless `replace: true` is passed.\n\n**Parameters:**\n\n- `serviceClass` - The class to register\n- `options?` - Registration options\n - `singleton?: boolean` (default: `true`)\n - `replace?: boolean` (default: `false`) - Replace an existing registration even when the duplicate-registration policy is `'error'`\n - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`\n\n**Example:**\n\n```typescript\ncontainer.register(UserService, { singleton: true });\ncontainer.register(UserService, { replace: true });\n```",
       "product": "d",
       "version": "latest"
     },
@@ -4277,7 +4277,17 @@
       "pageTitle": "container.registerFactory(name, factory, options?)",
       "mainTitle": "API Reference",
       "breadcrumbs": "Docs|API Reference|container.registerFactory(name, factory, options?)",
-      "content": "Register a service using a factory function.\n\n**Parameters:**\n\n- `name: string` - Identifier for the service\n- `factory: () => T` - Factory function that creates the service instance\n- `options?` - Registration options\n - `singleton?: boolean` (default: `true`)\n\n**Example:**\n\n```typescript\ncontainer.registerFactory(\n 'config',\n () => ({\n apiKey: process.env.API_KEY,\n dbUrl: process.env.DATABASE_URL,\n }),\n { singleton: true },\n);\n\n// Use in services\n@Container()\nexport class UserService {\n constructor(@Component('config') private config: any) {}\n}\n```",
+      "content": "Register a service using a factory function. If the token is already registered, the later registration replaces it and any cached singleton is dropped. Under the `'error'` policy (see `container.setDuplicateRegistrationPolicy()`), it throws instead unless `replace: true` is passed.\n\n**Parameters:**\n\n- `name: string | Constructor<T>` - Identifier or class token for the service\n- `factory: () => T` - Factory function that creates the service instance\n- `options?` - Registration options\n - `singleton?: boolean` (default: `true`)\n - `replace?: boolean` (default: `false`) - Replace an existing registration even when the duplicate-registration policy is `'error'`\n - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`\n\n**Example:**\n\n```typescript\ncontainer.registerFactory(\n 'config',\n () => ({\n apiKey: process.env.API_KEY,\n dbUrl: process.env.DATABASE_URL,\n }),\n { singleton: true },\n);\n\n// Use in services\n@Container()\nexport class UserService {\n constructor(@Component('config') private config: any) {}\n}\n```",
+      "product": "d",
+      "version": "latest"
+    },
+    {
+      "objectID": "docs_api-reference__containersetduplicateregistrationpoli_09f9f8",
+      "url": "https://docs.di-framework.dev/api-reference.html#containersetduplicateregistrationpolicypolicy-containergetduplicateregistrationpolicy",
+      "pageTitle": "container.setDuplicateRegistrationPolicy(policy) / container.getDuplicateRegistrationPolicy()",
+      "mainTitle": "API Reference",
+      "breadcrumbs": "Docs|API Reference|container.setDuplicateRegistrationPolicy(policy) / container.getDuplicateRegistrationPolicy()",
+      "content": "Choose what `register()`, `registerFactory()`, and `registerValue()` do when the token is already registered and `replace: true` is not passed. `{ multi: true }` registrations are not affected.\n\n**Parameters:**\n\n- `policy: DuplicateRegistrationPolicy`\n - `'replace'` (default) - The later registration wins and any cached singleton is dropped\n - `'error'` - Throw `Service '<name>' is already registered in the DI container; pass { replace: true } to replace it`\n\n**Returns:** `setDuplicateRegistrationPolicy()` returns the container; `getDuplicateRegistrationPolicy()` returns the current policy\n\n**Example:**\n\n```typescript\ncontainer.setDuplicateRegistrationPolicy('error');\n\ncontainer.register(UserService);\ncontainer.register(UserService); // throws\ncontainer.register(UserService, { replace: true }); // replaces\n```",
       "product": "d",
       "version": "latest"
     },
@@ -4287,7 +4297,37 @@
       "pageTitle": "container.resolve(serviceClass)",
       "mainTitle": "API Reference",
       "breadcrumbs": "Docs|API Reference|container.resolve(serviceClass)",
-      "content": "Resolve and get an instance of a service.\n\n**Parameters:**\n\n- `serviceClass` - The class or string identifier to resolve\n\n**Returns:** Instance of the service with all dependencies injected\n\n**Example:**\n\n```typescript\n// By class\nconst userService = container.resolve<UserService>(UserService);\n\n// By name (for factory-registered services)\nconst config = container.resolve('config');\n```",
+      "content": "Resolve and get an instance of a service. If the service implements `ILifecycleService.onInit()`, it is invoked after constructor injection completes.\n\n**Parameters:**\n\n- `serviceClass` - The class or string identifier to resolve\n\n**Returns:** Instance of the service with all dependencies injected\n\n**Example:**\n\n```typescript\n// By class\nconst userService = container.resolve<UserService>(UserService);\n\n// By name (for factory-registered services)\nconst config = container.resolve('config');\n```",
+      "product": "d",
+      "version": "latest"
+    },
+    {
+      "objectID": "docs_api-reference__containerresolveoptionalserviceclass",
+      "url": "https://docs.di-framework.dev/api-reference.html#containerresolveoptionalserviceclass",
+      "pageTitle": "container.resolveOptional(serviceClass)",
+      "mainTitle": "API Reference",
+      "breadcrumbs": "Docs|API Reference|container.resolveOptional(serviceClass)",
+      "content": "Resolve a service if registered, or return `undefined` if not registered. Construction and factory errors from registered services are rethrown rather than swallowed.\n\n**Parameters:**\n\n- `serviceClass` - The class or string identifier to resolve\n\n**Returns:** `T | undefined`\n\n**Example:**\n\n```typescript\nconst tracer = container.resolveOptional<Tracer>('tracer');\n```",
+      "product": "d",
+      "version": "latest"
+    },
+    {
+      "objectID": "docs_api-reference__containerresolveallserviceclass",
+      "url": "https://docs.di-framework.dev/api-reference.html#containerresolveallserviceclass",
+      "pageTitle": "container.resolveAll(serviceClass)",
+      "mainTitle": "API Reference",
+      "breadcrumbs": "Docs|API Reference|container.resolveAll(serviceClass)",
+      "content": "Resolve all implementations registered for a token (via `{ multi: true }`) in registration order. Returns `[]` if unregistered, and rethrows construction or factory errors.\n\n**Parameters:**\n\n- `serviceClass` - The class or string identifier to resolve\n\n**Returns:** `T[]`\n\n**Example:**\n\n```typescript\ncontainer.registerFactory('plugins', () => new AuthPlugin(), { multi: true });\ncontainer.registerFactory('plugins', () => new MetricsPlugin(), { multi: true });\n\nconst plugins = container.resolveAll<Plugin>('plugins');\n```",
+      "product": "d",
+      "version": "latest"
+    },
+    {
+      "objectID": "docs_api-reference__containerdestroy",
+      "url": "https://docs.di-framework.dev/api-reference.html#containerdestroy",
+      "pageTitle": "container.destroy()",
+      "mainTitle": "API Reference",
+      "breadcrumbs": "Docs|API Reference|container.destroy()",
+      "content": "Destroy all created singleton instances in reverse creation order, awaiting `onDestroy()` on any instance implementing `ILifecycleService`. Idempotent on repeated calls; if an `onDestroy()` hook throws or rejects, remaining hooks still run and the first error is rethrown. Called automatically by `ApplicationContext.stop()`.\n\n**Returns:** `Promise<void>`",
       "product": "d",
       "version": "latest"
     },
@@ -4347,7 +4387,27 @@
       "pageTitle": "Lifecycle Methods",
       "mainTitle": "API Reference",
       "breadcrumbs": "Docs|API Reference|Lifecycle Methods",
-      "content": "Services can optionally implement lifecycle methods that are called by the framework or your application code.",
+      "content": "Services can optionally implement lifecycle methods that are called by the framework or your application code. All four are optional members of the `ILifecycleService` interface; the container detects `onInit()` and `onDestroy()` by method name, so implementing the interface is not required.",
+      "product": "d",
+      "version": "latest"
+    },
+    {
+      "objectID": "docs_api-reference__oninit-void-promisevoid",
+      "url": "https://docs.di-framework.dev/api-reference.html#oninit-void-promisevoid",
+      "pageTitle": "onInit(): void | Promise<void>",
+      "mainTitle": "API Reference",
+      "breadcrumbs": "Docs|API Reference|onInit(): void | Promise<void>",
+      "content": "Called by the container each time it creates an instance through `resolve()`, `resolveOptional()`, or `resolveAll()`: once for a singleton, on every resolution for a transient. It runs after constructor and property injection, so a dependency's `onInit()` runs before that of the service that depends on it. It is not called for `registerValue()` values or for `container.construct()`.\n\nThe container does not await the return value. An async `onInit()` is still running when `resolve()` returns, and a rejection is not caught by the container. An error thrown synchronously propagates from `resolve()` and the instance is not cached.\n\n**Example:**\n\n```typescript\n@Container()\nexport class CacheService {\n onInit() {\n console.log('Cache ready');\n }\n}\n```",
+      "product": "d",
+      "version": "latest"
+    },
+    {
+      "objectID": "docs_api-reference__ondestroy-void-promisevoid",
+      "url": "https://docs.di-framework.dev/api-reference.html#ondestroy-void-promisevoid",
+      "pageTitle": "onDestroy(): void | Promise<void>",
+      "mainTitle": "API Reference",
+      "breadcrumbs": "Docs|API Reference|onDestroy(): void | Promise<void>",
+      "content": "Called on created singletons by `container.destroy()`, and therefore by `ApplicationContext.stop()`. See `container.destroy()` under Container API for ordering, idempotence, and error handling. A returned promise is awaited before the next hook runs. Transient instances are not tracked and never receive `onDestroy()`.\n\n**Example:**\n\n```typescript\n@Container()\nexport class DatabaseService {\n async onDestroy() {\n await this.pool.end();\n }\n}\n\nawait container.destroy();\n```",
       "product": "d",
       "version": "latest"
     },

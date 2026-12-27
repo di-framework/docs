@@ -427,7 +427,41 @@ const app = child.resolve(ApplicationContext); // shares singletons, isolated re
 
 ## Lifecycle Methods
 
-Services can optionally implement lifecycle methods that are called by the framework or your application code.
+Services can optionally implement lifecycle methods that are called by the framework or your application code. All four are optional members of the `ILifecycleService` interface; the container detects `onInit()` and `onDestroy()` by method name, so implementing the interface is not required.
+
+### onInit(): void | Promise<void>
+
+Called by the container each time it creates an instance through `resolve()`, `resolveOptional()`, or `resolveAll()`: once for a singleton, on every resolution for a transient. It runs after constructor and property injection, so a dependency's `onInit()` runs before that of the service that depends on it. It is not called for `registerValue()` values or for `container.construct()`.
+
+The container does not await the return value. An async `onInit()` is still running when `resolve()` returns, and a rejection is not caught by the container. An error thrown synchronously propagates from `resolve()` and the instance is not cached.
+
+**Example:**
+
+```typescript
+@Container()
+export class CacheService {
+  onInit() {
+    console.log('Cache ready');
+  }
+}
+```
+
+### onDestroy(): void | Promise<void>
+
+Called on created singletons by `container.destroy()`, and therefore by `ApplicationContext.stop()`. See `container.destroy()` under Container API for ordering, idempotence, and error handling. A returned promise is awaited before the next hook runs. Transient instances are not tracked and never receive `onDestroy()`.
+
+**Example:**
+
+```typescript
+@Container()
+export class DatabaseService {
+  async onDestroy() {
+    await this.pool.end();
+  }
+}
+
+await container.destroy();
+```
 
 ### setEnv(env: Record<string, any>)
 
