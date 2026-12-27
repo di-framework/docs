@@ -201,14 +201,14 @@ const container = useContainer();
 
 ### container.register(serviceClass, options?)
 
-Manually register a service class. Throws if the token is already registered unless `replace: true` is passed.
+Manually register a service class. If the token is already registered, the later registration replaces it and any cached singleton is dropped. Under the `'error'` policy (see `container.setDuplicateRegistrationPolicy()`), it throws instead unless `replace: true` is passed.
 
 **Parameters:**
 
 - `serviceClass` - The class to register
 - `options?` - Registration options
   - `singleton?: boolean` (default: `true`)
-  - `replace?: boolean` (default: `false`) - Explicitly replace an existing registration (invalidates any cached singleton)
+  - `replace?: boolean` (default: `false`) - Replace an existing registration even when the duplicate-registration policy is `'error'`
   - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`
 
 **Example:**
@@ -220,7 +220,7 @@ container.register(UserService, { replace: true });
 
 ### container.registerFactory(name, factory, options?)
 
-Register a service using a factory function. Throws if the token is already registered unless `replace: true` is passed.
+Register a service using a factory function. If the token is already registered, the later registration replaces it and any cached singleton is dropped. Under the `'error'` policy (see `container.setDuplicateRegistrationPolicy()`), it throws instead unless `replace: true` is passed.
 
 **Parameters:**
 
@@ -228,7 +228,7 @@ Register a service using a factory function. Throws if the token is already regi
 - `factory: () => T` - Factory function that creates the service instance
 - `options?` - Registration options
   - `singleton?: boolean` (default: `true`)
-  - `replace?: boolean` (default: `false`) - Explicitly replace an existing registration (invalidates any cached singleton)
+  - `replace?: boolean` (default: `false`) - Replace an existing registration even when the duplicate-registration policy is `'error'`
   - `multi?: boolean` (default: `false`) - Append to a multi-binding list resolved with `resolveAll()`
 
 **Example:**
@@ -248,6 +248,28 @@ container.registerFactory(
 export class UserService {
   constructor(@Component('config') private config: any) {}
 }
+```
+
+### container.setDuplicateRegistrationPolicy(policy) / container.getDuplicateRegistrationPolicy()
+
+Choose what `register()`, `registerFactory()`, and `registerValue()` do when the token is already registered and `replace: true` is not passed. `{ multi: true }` registrations are not affected.
+
+**Parameters:**
+
+- `policy: DuplicateRegistrationPolicy`
+  - `'replace'` (default) - The later registration wins and any cached singleton is dropped
+  - `'error'` - Throw `Service '<name>' is already registered in the DI container; pass { replace: true } to replace it`
+
+**Returns:** `setDuplicateRegistrationPolicy()` returns the container; `getDuplicateRegistrationPolicy()` returns the current policy
+
+**Example:**
+
+```typescript
+container.setDuplicateRegistrationPolicy('error');
+
+container.register(UserService);
+container.register(UserService); // throws
+container.register(UserService, { replace: true }); // replaces
 ```
 
 ### container.resolve(serviceClass)
